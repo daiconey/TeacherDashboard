@@ -468,18 +468,25 @@
     let tool = 'pen'; 
     
     function resizeCanvas() {
-        // Save current canvas content
+        // Create memory canvas
         const memCanvas = document.createElement('canvas');
         memCanvas.width = canvas.width;
         memCanvas.height = canvas.height;
-        const memCtx = memCanvas.getContext('2d');
-        if(canvas.width > 0) memCtx.drawImage(canvas, 0, 0);
+        
+        // Only backup if dimensions are valid
+        if (memCanvas.width > 0 && memCanvas.height > 0) {
+             const memCtx = memCanvas.getContext('2d');
+             memCtx.drawImage(canvas, 0, 0);
+        }
 
+        // Resize main canvas
         canvas.width = window.innerWidth;
         canvas.height = window.innerHeight;
 
-        // Restore content
-        ctx.drawImage(memCanvas, 0, 0);
+        // Only restore if memory canvas has valid dimensions
+        if (memCanvas.width > 0 && memCanvas.height > 0) {
+            ctx.drawImage(memCanvas, 0, 0);
+        }
     }
     window.addEventListener('resize', resizeCanvas);
     resizeCanvas();
@@ -709,7 +716,10 @@
         div.innerHTML = `
             <div class="widget-header">
                 <span class="font-bold text-red-600"><i class="fas fa-hourglass-half mr-2"></i>カウントダウン</span>
-                <button class="close-widget-btn" onclick="removeCountdown('${id}')"><i class="fas fa-times"></i></button>
+                <div class="flex items-center gap-1">
+                    <button class="close-widget-btn text-blue-500 hover:bg-blue-50 hover:text-blue-600" onclick="createCountdownWidget()" title="新しいカウントダウンを追加"><i class="fas fa-plus"></i></button>
+                    <button class="close-widget-btn" onclick="removeCountdown('${id}')" title="削除"><i class="fas fa-times"></i></button>
+                </div>
             </div>
             <div class="widget-content">
                 <div class="mb-2">
