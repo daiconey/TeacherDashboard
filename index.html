@@ -66,6 +66,24 @@
             overflow-y: auto;
         }
 
+        .close-widget-btn {
+            color: #9ca3af;
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 50%;
+            transition: all 0.2s;
+            width: 24px;
+            height: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .close-widget-btn:hover {
+            background-color: #fee2e2;
+            color: #ef4444;
+        }
+
         /* Sticky Note Style for Text Inputs */
         .sticky-note {
             background-color: #fef3c7;
@@ -105,6 +123,7 @@
             justify-content: center;
             color: #4b5563;
             background: #f3f4f6;
+            position: relative;
         }
 
         .tool-btn:hover {
@@ -115,6 +134,39 @@
         .tool-btn.active {
             background: #3b82f6;
             color: white;
+        }
+
+        /* Add Menu */
+        #add-menu {
+            position: absolute;
+            bottom: 60px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            padding: 8px;
+            display: none;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 160px;
+            z-index: 101;
+        }
+        #add-menu button {
+            text-align: left;
+            padding: 8px 12px;
+            border-radius: 6px;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            color: #374151;
+            font-size: 0.9em;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        #add-menu button:hover {
+            background-color: #f3f4f6;
         }
 
         /* Calendar Styles */
@@ -162,10 +214,13 @@
 
     <!-- Toolbar -->
     <div id="toolbar">
+        <button class="tool-btn" id="add-btn" title="追加"><i class="fas fa-plus"></i></button>
+        <div class="w-px h-6 bg-gray-300 mx-2"></div>
+
         <button class="tool-btn active" id="pen-tool" title="ペン"><i class="fas fa-pen"></i></button>
         <button class="tool-btn" id="eraser-tool" title="消しゴム"><i class="fas fa-eraser"></i></button>
         
-        <!-- Eraser Size Selector (New) -->
+        <!-- Eraser Size Selector -->
         <select id="eraser-size" class="h-10 pl-2 pr-8 rounded-full border border-gray-200 bg-gray-50 text-gray-600 focus:outline-none hidden">
             <option value="10">小</option>
             <option value="30" selected>中</option>
@@ -177,15 +232,25 @@
         <button class="tool-btn" onclick="clearCanvas()" title="全消去"><i class="fas fa-trash-alt"></i></button>
         <div class="w-px h-6 bg-gray-300 mx-2"></div>
         <button class="tool-btn" onclick="createStickyNote()" title="メモ追加"><i class="fas fa-sticky-note"></i></button>
+
+        <!-- Add Widget Menu -->
+        <div id="add-menu">
+            <button onclick="createCountdownWidget()"><i class="fas fa-hourglass-half text-red-500 w-5"></i>カウントダウン</button>
+            <button onclick="restoreWidget('date-widget')"><i class="far fa-clock text-gray-500 w-5"></i>日時</button>
+            <button onclick="restoreWidget('calendar-widget')"><i class="far fa-calendar-alt text-gray-500 w-5"></i>カレンダー</button>
+            <button onclick="restoreWidget('schedule-widget')"><i class="fab fa-google text-blue-500 w-5"></i>今日の予定</button>
+            <button onclick="restoreWidget('todo-widget')"><i class="fas fa-check-square text-green-500 w-5"></i>ToDo</button>
+        </div>
     </div>
 
     <!-- Widgets Container -->
     <div id="widgets-container">
 
         <!-- Date & Time Widget -->
-        <div class="widget" style="top: 20px; left: 20px; width: 250px;">
+        <div id="date-widget" class="widget" style="top: 20px; left: 20px; width: 250px;">
             <div class="widget-header">
                 <span class="font-bold text-gray-700"><i class="far fa-clock mr-2"></i>日時</span>
+                <button class="close-widget-btn" onclick="hideWidget('date-widget')"><i class="fas fa-times"></i></button>
             </div>
             <div class="widget-content text-center">
                 <div id="current-date" class="text-lg text-gray-600 font-bold mb-1"></div>
@@ -194,12 +259,17 @@
         </div>
 
         <!-- Calendar Widget -->
-        <div class="widget" style="top: 20px; left: 290px; width: 280px;">
+        <div id="calendar-widget" class="widget" style="top: 20px; left: 290px; width: 280px;">
             <div class="widget-header">
                 <span class="font-bold text-gray-700"><i class="far fa-calendar-alt mr-2"></i>カレンダー</span>
+                <button class="close-widget-btn" onclick="hideWidget('calendar-widget')"><i class="fas fa-times"></i></button>
             </div>
             <div class="widget-content">
-                <div id="calendar-header" class="text-center font-bold mb-2 text-gray-700"></div>
+                <div class="flex justify-between items-center mb-2 px-2">
+                    <button onclick="changeMonth(-1)" class="text-gray-500 hover:text-blue-500"><i class="fas fa-chevron-left"></i></button>
+                    <div id="calendar-header" class="text-center font-bold text-gray-700"></div>
+                    <button onclick="changeMonth(1)" class="text-gray-500 hover:text-blue-500"><i class="fas fa-chevron-right"></i></button>
+                </div>
                 <div class="calendar-grid mb-1 text-xs text-gray-500">
                     <div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div>
                 </div>
@@ -208,10 +278,13 @@
         </div>
 
         <!-- Schedule / Google Calendar Mock -->
-        <div class="widget" style="top: 200px; left: 20px; width: 300px;">
+        <div id="schedule-widget" class="widget" style="top: 200px; left: 20px; width: 300px;">
             <div class="widget-header">
                 <span class="font-bold text-blue-600"><i class="fab fa-google mr-2"></i>今日の予定</span>
-                <a href="https://calendar.google.com" target="_blank" class="text-xs text-blue-500 hover:underline">カレンダーを開く</a>
+                <div class="flex items-center gap-2">
+                    <a href="https://calendar.google.com" target="_blank" class="text-xs text-blue-500 hover:underline">カレンダーを開く</a>
+                    <button class="close-widget-btn" onclick="hideWidget('schedule-widget')"><i class="fas fa-times"></i></button>
+                </div>
             </div>
             <div class="widget-content">
                 <ul id="schedule-list" class="space-y-2 text-sm">
@@ -227,25 +300,11 @@
             </div>
         </div>
 
-        <!-- Countdown Widget -->
-        <div class="widget" style="top: 20px; right: 20px; width: 280px; border-top: 4px solid #ef4444;">
-            <div class="widget-header">
-                <span class="font-bold text-red-600"><i class="fas fa-hourglass-half mr-2"></i>カウントダウン</span>
-            </div>
-            <div class="widget-content">
-                <div class="mb-2">
-                    <input type="text" id="cd-title" placeholder="イベント名 (例: 中間考査)" value="次のチャイム" class="w-full border-b border-gray-200 focus:outline-none text-sm mb-1">
-                    <input type="time" id="cd-target-time" class="w-full border rounded px-2 py-1 text-sm">
-                </div>
-                <div id="countdown-display" class="text-3xl font-bold text-center text-red-500 font-mono my-2">--:--:--</div>
-                <button onclick="startCountdown()" class="w-full bg-red-100 text-red-600 py-1 rounded hover:bg-red-200 text-sm">設定・更新</button>
-            </div>
-        </div>
-
         <!-- ToDo Widget -->
-        <div class="widget" style="top: 450px; left: 20px; width: 250px; border-top: 4px solid #10b981;">
+        <div id="todo-widget" class="widget" style="top: 450px; left: 20px; width: 250px; border-top: 4px solid #10b981;">
             <div class="widget-header">
                 <span class="font-bold text-green-700"><i class="fas fa-check-square mr-2"></i>ToDo</span>
+                <button class="close-widget-btn" onclick="hideWidget('todo-widget')"><i class="fas fa-times"></i></button>
             </div>
             <div class="widget-content">
                 <div class="flex gap-1 mb-2">
@@ -258,25 +317,27 @@
             </div>
         </div>
 
+        <!-- Countdown widgets will be injected here via JS -->
+
     </div>
 
-    <!-- Instructions Overlay (fades out) -->
+    <!-- Instructions Overlay -->
     <div id="instructions" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 transition-opacity duration-500">
         <div class="bg-white p-8 rounded-xl max-w-lg shadow-2xl text-center">
-            <h2 class="text-2xl font-bold mb-4 text-gray-800">先生用デジタルホワイトボードへようこそ</h2>
+            <h2 class="text-2xl font-bold mb-4 text-gray-800">機能アップデート！</h2>
             <ul class="text-left space-y-3 mb-6 text-gray-600">
-                <li><i class="fas fa-arrows-alt text-blue-500 w-6"></i> ウィジェットの上部を掴んで自由に配置できます。</li>
-                <li><i class="fas fa-pen text-blue-500 w-6"></i> 背景のどこにでも手書きでメモができます。</li>
-                <li><i class="fas fa-sticky-note text-yellow-500 w-6"></i> ダブルクリックまたはツールバーから付箋を追加。</li>
-                <li><i class="fas fa-image text-green-500 w-6"></i> 画像ファイルを画面にドラッグ＆ドロップで貼り付け。</li>
+                <li><i class="fas fa-times text-red-500 w-6"></i> 不要なウィジェットは右上の×で消せます。</li>
+                <li><i class="fas fa-plus text-blue-500 w-6"></i> 下のバーの＋ボタンからウィジェットを追加できます。</li>
+                <li><i class="fas fa-hourglass-half text-red-500 w-6"></i> カウントダウンはいくつでも増やせます。</li>
+                <li><i class="fas fa-calendar-alt text-gray-500 w-6"></i> カレンダーの月を切り替えられるようになりました。</li>
             </ul>
             <button onclick="document.getElementById('instructions').style.opacity = '0'; setTimeout(()=>document.getElementById('instructions').remove(), 500);" class="bg-blue-600 text-white px-6 py-2 rounded-full hover:bg-blue-700 font-bold shadow-lg">
-                はじめる
+                OK
             </button>
         </div>
     </div>
 
-    <!-- Clear Confirmation Modal (New) -->
+    <!-- Clear Confirmation Modal -->
     <div id="clear-confirm-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
         <div class="bg-white p-6 rounded-lg shadow-xl text-center max-w-sm mx-4">
             <h3 class="text-lg font-bold text-gray-800 mb-2">確認</h3>
@@ -290,6 +351,42 @@
 
 <script>
     /**
+     * Widget Management (Show/Hide/Add)
+     */
+    const addBtn = document.getElementById('add-btn');
+    const addMenu = document.getElementById('add-menu');
+
+    addBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        addMenu.style.display = addMenu.style.display === 'flex' ? 'none' : 'flex';
+    });
+
+    // Close menu when clicking outside
+    document.addEventListener('click', (e) => {
+        if (!addMenu.contains(e.target) && e.target !== addBtn) {
+            addMenu.style.display = 'none';
+        }
+    });
+
+    function hideWidget(id) {
+        document.getElementById(id).style.display = 'none';
+    }
+
+    function restoreWidget(id) {
+        const widget = document.getElementById(id);
+        widget.style.display = 'block';
+        
+        // Reset position to default if off screen or messy
+        if(id === 'date-widget') { widget.style.top='20px'; widget.style.left='20px'; }
+        if(id === 'calendar-widget') { widget.style.top='20px'; widget.style.left='290px'; }
+        
+        // Bring to front
+        highestZ++;
+        widget.style.zIndex = highestZ;
+        addMenu.style.display = 'none';
+    }
+
+    /**
      * Draggable Logic
      */
     let isDragging = false;
@@ -297,17 +394,19 @@
     let dragOffset = { x: 0, y: 0 };
     let highestZ = 100;
 
-    // Initialize draggable items
     function initDraggables() {
         document.querySelectorAll('.widget').forEach(widget => {
+            // Check if already initialized to avoid duplicate listeners
+            if(widget.dataset.draggable === 'true') return;
+            
+            widget.dataset.draggable = 'true';
             const header = widget.querySelector('.widget-header');
+            
             if (header) {
                 header.addEventListener('mousedown', (e) => startDrag(e, widget));
                 header.addEventListener('touchstart', (e) => startDrag(e, widget), {passive: false});
             } else {
-                // For images/notes without standard headers
                 widget.addEventListener('mousedown', (e) => {
-                    // Don't drag if clicking input or close btn
                     if(e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'BUTTON' || e.target.closest('button')) return;
                     startDrag(e, widget);
                 });
@@ -316,10 +415,12 @@
     }
 
     function startDrag(e, item) {
+        // Ignore if clicking close button
+        if(e.target.closest('.close-widget-btn')) return;
+
         isDragging = true;
         currentDragItem = item;
         
-        // Bring to front
         highestZ++;
         item.style.zIndex = highestZ;
 
@@ -330,7 +431,7 @@
         dragOffset.x = clientX - rect.left;
         dragOffset.y = clientY - rect.top;
 
-        e.preventDefault(); // Prevent text selection
+        e.preventDefault();
     }
 
     function onMove(e) {
@@ -341,10 +442,6 @@
 
         let x = clientX - dragOffset.x;
         let y = clientY - dragOffset.y;
-
-        // Boundary check (optional, but good for keeping items on screen)
-        // x = Math.max(0, Math.min(window.innerWidth - currentDragItem.offsetWidth, x));
-        // y = Math.max(0, Math.min(window.innerHeight - currentDragItem.offsetHeight, y));
 
         currentDragItem.style.left = x + 'px';
         currentDragItem.style.top = y + 'px';
@@ -360,7 +457,6 @@
     document.addEventListener('touchmove', onMove, {passive: false});
     document.addEventListener('touchend', onEnd);
 
-    // Initial setup
     initDraggables();
 
     /**
@@ -369,11 +465,21 @@
     const canvas = document.getElementById('canvas-layer');
     const ctx = canvas.getContext('2d');
     let drawing = false;
-    let tool = 'pen'; // pen or eraser
+    let tool = 'pen'; 
     
     function resizeCanvas() {
+        // Save current canvas content
+        const memCanvas = document.createElement('canvas');
+        memCanvas.width = canvas.width;
+        memCanvas.height = canvas.height;
+        const memCtx = memCanvas.getContext('2d');
+        if(canvas.width > 0) memCtx.drawImage(canvas, 0, 0);
+
         canvas.width = window.innerWidth;
         canvas.height = window.innerHeight;
+
+        // Restore content
+        ctx.drawImage(memCanvas, 0, 0);
     }
     window.addEventListener('resize', resizeCanvas);
     resizeCanvas();
@@ -385,22 +491,20 @@
         };
     }
 
-    // Toggle Tools
     document.getElementById('pen-tool').addEventListener('click', function() {
         tool = 'pen';
         this.classList.add('active');
         document.getElementById('eraser-tool').classList.remove('active');
-        document.getElementById('eraser-size').classList.add('hidden'); // Hide eraser size
+        document.getElementById('eraser-size').classList.add('hidden');
     });
 
     document.getElementById('eraser-tool').addEventListener('click', function() {
         tool = 'eraser';
         this.classList.add('active');
         document.getElementById('pen-tool').classList.remove('active');
-        document.getElementById('eraser-size').classList.remove('hidden'); // Show eraser size
+        document.getElementById('eraser-size').classList.remove('hidden');
     });
 
-    // Drawing Events
     canvas.addEventListener('mousedown', startDrawing);
     canvas.addEventListener('touchstart', startDrawing, {passive: false});
     document.addEventListener('mousemove', draw);
@@ -409,9 +513,7 @@
     document.addEventListener('touchend', stopDrawing);
 
     function startDrawing(e) {
-        // Only draw if clicking directly on canvas
         if (e.target.id !== 'canvas-layer') return;
-        
         drawing = true;
         const pos = getMousePos(e);
         ctx.beginPath();
@@ -432,10 +534,9 @@
             ctx.strokeStyle = color;
             ctx.globalCompositeOperation = 'source-over';
         } else {
-            // Eraser mode
             const eraserSize = document.getElementById('eraser-size').value;
             ctx.lineWidth = eraserSize;
-            ctx.globalCompositeOperation = 'destination-out'; // True transparency for eraser
+            ctx.globalCompositeOperation = 'destination-out';
         }
 
         ctx.lineTo(pos.x, pos.y);
@@ -451,7 +552,6 @@
         ctx.globalCompositeOperation = 'source-over';
     }
 
-    // Updated Clear Canvas Logic
     function clearCanvas() {
         document.getElementById('clear-confirm-modal').classList.remove('hidden');
     }
@@ -471,23 +571,31 @@
     function updateDateTime() {
         const now = new Date();
         const days = ['日', '月', '火', '水', '木', '金', '土'];
-        
         const dateStr = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 (${days[now.getDay()]})`;
-        const timeStr = now.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }); // Remove seconds for cleaner look
-
-        document.getElementById('current-date').textContent = dateStr;
-        document.getElementById('current-time').textContent = timeStr;
+        const timeStr = now.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+        
+        const dEl = document.getElementById('current-date');
+        const tEl = document.getElementById('current-time');
+        if(dEl) dEl.textContent = dateStr;
+        if(tEl) tEl.textContent = timeStr;
     }
     setInterval(updateDateTime, 1000);
     updateDateTime();
 
     /**
-     * Calendar
+     * Calendar with Month Navigation
      */
+    let calendarDate = new Date();
+
+    function changeMonth(offset) {
+        calendarDate.setMonth(calendarDate.getMonth() + offset);
+        generateCalendar();
+    }
+
     function generateCalendar() {
+        const year = calendarDate.getFullYear();
+        const month = calendarDate.getMonth();
         const now = new Date();
-        const year = now.getFullYear();
-        const month = now.getMonth();
         
         const firstDay = new Date(year, month, 1).getDay();
         const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -497,33 +605,32 @@
         const body = document.getElementById('calendar-body');
         body.innerHTML = '';
         
-        // Empty slots
         for(let i=0; i<firstDay; i++) {
             body.appendChild(document.createElement('div'));
         }
         
-        // Days
         for(let i=1; i<=daysInMonth; i++) {
             const dayDiv = document.createElement('div');
             dayDiv.textContent = i;
             dayDiv.className = 'calendar-day';
-            if(i === now.getDate()) dayDiv.classList.add('today');
+            
+            // Highlight today only if showing current month/year
+            if(i === now.getDate() && month === now.getMonth() && year === now.getFullYear()) {
+                dayDiv.classList.add('today');
+            }
             body.appendChild(dayDiv);
         }
     }
     generateCalendar();
 
     /**
-     * Google Calendar Mock / Schedule
+     * Schedule
      */
-    const scheduleData = [
-        // Initial data removed as requested
-    ];
+    const scheduleData = [];
 
     function renderSchedule() {
         const list = document.getElementById('schedule-list');
         list.innerHTML = '';
-        
         scheduleData.sort((a,b) => a.time.localeCompare(b.time));
 
         scheduleData.forEach((item, index) => {
@@ -575,59 +682,110 @@
         list.appendChild(li);
         input.value = '';
     }
-    // Enter key support for ToDo
     document.getElementById('todo-input').addEventListener('keypress', function(e) {
         if(e.key === 'Enter') addTodo();
     });
 
     /**
-     * Countdown Timer
+     * Countdown Logic (Multi-instance)
      */
-    let countdownInterval;
-    
-    // Set default target time to next round hour or common break time
-    const now = new Date();
-    document.getElementById('cd-target-time').value = `${String(now.getHours()+1).padStart(2,'0')}:00`;
+    let countdowns = {}; // Store intervals
 
-    function startCountdown() {
-        clearInterval(countdownInterval);
+    function createCountdownWidget() {
+        const id = 'cd-' + Date.now();
+        const div = document.createElement('div');
+        div.className = 'widget';
+        div.id = id;
+        div.style.top = '100px';
+        div.style.left = '500px';
+        div.style.width = '280px';
+        div.style.borderTop = '4px solid #ef4444';
+
+        // Initial target time (next hour)
+        const nextHour = new Date();
+        nextHour.setHours(nextHour.getHours() + 1, 0, 0);
+        const timeStr = String(nextHour.getHours()).padStart(2,'0') + ":00";
+
+        div.innerHTML = `
+            <div class="widget-header">
+                <span class="font-bold text-red-600"><i class="fas fa-hourglass-half mr-2"></i>カウントダウン</span>
+                <button class="close-widget-btn" onclick="removeCountdown('${id}')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="widget-content">
+                <div class="mb-2">
+                    <input type="text" class="cd-title w-full border-b border-gray-200 focus:outline-none text-sm mb-1" placeholder="イベント名" value="残り時間">
+                    <input type="time" class="cd-target w-full border rounded px-2 py-1 text-sm" value="${timeStr}">
+                </div>
+                <div class="cd-display text-3xl font-bold text-center text-red-500 font-mono my-2">--:--:--</div>
+                <button onclick="startSpecificCountdown('${id}')" class="w-full bg-red-100 text-red-600 py-1 rounded hover:bg-red-200 text-sm">設定・更新</button>
+            </div>
+        `;
+        document.getElementById('widgets-container').appendChild(div);
+        initDraggables();
         
-        const targetTimeInput = document.getElementById('cd-target-time').value;
-        if(!targetTimeInput) return;
+        // Auto start
+        startSpecificCountdown(id);
+        
+        // Hide menu
+        addMenu.style.display = 'none';
+    }
 
-        const [h, m] = targetTimeInput.split(':');
+    function startSpecificCountdown(widgetId) {
+        const widget = document.getElementById(widgetId);
+        if(!widget) return;
+
+        // Clear existing interval for this widget
+        if(countdowns[widgetId]) clearInterval(countdowns[widgetId]);
+
+        const targetInput = widget.querySelector('.cd-target').value;
+        const display = widget.querySelector('.cd-display');
+        
+        if(!targetInput) return;
+
+        const [h, m] = targetInput.split(':');
         const target = new Date();
         target.setHours(h, m, 0, 0);
-        
-        // If time passed, assume tomorrow? Or just show negative/zero. Let's assume today.
-        // If target < now, it means the time has passed.
-        
+
+        // Logic to handle "next day" if time already passed? 
+        // For simplicity, let's keep it same day, show 00 if passed.
+
         function tick() {
             const current = new Date();
             let diff = target - current;
 
             if(diff < 0) {
-                // Time passed
-                document.getElementById('countdown-display').textContent = "00:00:00";
-                document.getElementById('countdown-display').classList.add('text-gray-400');
-                clearInterval(countdownInterval);
+                display.textContent = "00:00:00";
+                display.classList.add('text-gray-400');
+                clearInterval(countdowns[widgetId]);
+                delete countdowns[widgetId];
                 return;
             }
 
-            document.getElementById('countdown-display').classList.remove('text-gray-400');
-            
+            display.classList.remove('text-gray-400');
             const hours = Math.floor(diff / (1000 * 60 * 60));
             const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
             const seconds = Math.floor((diff % (1000 * 60)) / 1000);
 
-            document.getElementById('countdown-display').textContent = 
+            display.textContent = 
                 `${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}`;
         }
 
         tick();
-        countdownInterval = setInterval(tick, 1000);
+        countdowns[widgetId] = setInterval(tick, 1000);
     }
-    startCountdown();
+
+    function removeCountdown(id) {
+        if(countdowns[id]) {
+            clearInterval(countdowns[id]);
+            delete countdowns[id];
+        }
+        const el = document.getElementById(id);
+        if(el) el.remove();
+    }
+
+    // Initialize one countdown by default
+    createCountdownWidget();
+
 
     /**
      * Dynamic Sticky Notes
@@ -643,7 +801,7 @@
         div.innerHTML = `
             <div class="widget-header">
                 <span class="text-xs text-yellow-800 font-bold">メモ</span>
-                <button onclick="this.closest('.widget').remove()" class="text-yellow-800 hover:text-red-600"><i class="fas fa-times"></i></button>
+                <button onclick="this.closest('.widget').remove()" class="close-widget-btn text-yellow-800 hover:text-red-600"><i class="fas fa-times"></i></button>
             </div>
             <div class="p-2">
                 <textarea class="w-full h-24 bg-transparent resize-none border-none focus:outline-none text-gray-800 font-handwriting" placeholder="メモを入力...">${text}</textarea>
@@ -654,7 +812,7 @@
         initDraggables();
     }
 
-    // Double click on background to create note
+    // Double click to note
     document.addEventListener('dblclick', function(e) {
         if(e.target.id === 'canvas-layer' || e.target.tagName === 'BODY') {
             createStickyNote(e.clientX, e.clientY);
@@ -692,7 +850,6 @@
         div.style.background = 'transparent';
         div.style.boxShadow = 'none';
 
-        // Add a small delete button that appears on hover
         div.innerHTML = `
             <div class="relative group">
                 <button onclick="this.closest('.widget').remove()" class="absolute -top-3 -right-3 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center opacity-0 group-hover:opacity-100 transition shadow-md z-20"><i class="fas fa-times text-xs"></i></button>
