@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>先生のホワイトボード・ダッシュボード</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol&family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Zen Maru Gothic', sans-serif;
+            background-color: #f0f2f5;
+            background-image: radial-gradient(#d1d5db 1px, transparent 1px);
+            background-size: 20px 20px; /* Dot grid pattern */
+        }
+
+        #canvas-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 0;
+            cursor: crosshair;
+        }
+
+        .widget {
+            position: absolute;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            z-index: 10;
+            min-width: 200px;
+            overflow: hidden;
+            border: 1px solid #e5e7eb;
+            transition: box-shadow 0.2s;
+        }
+
+        .widget:active {
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            cursor: grabbing;
+        }
+
+        .widget-header {
+            background-color: #f3f4f6;
+            padding: 8px 12px;
+            cursor: grab;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #e5e7eb;
+            user-select: none;
+        }
+
+        .widget-header:active {
+            cursor: grabbing;
+        }
+
+        .widget-content {
+            padding: 12px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        /* Sticky Note Style for Text Inputs */
+        .sticky-note {
+            background-color: #fef3c7;
+            border: 1px solid #fcd34d;
+            transform: rotate(-1deg);
+        }
+        .sticky-note .widget-header {
+            background-color: #fde68a;
+            border-bottom: 1px solid #fcd34d;
+        }
+
+        /* Toolbar */
+        #toolbar {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: white;
+            padding: 10px 20px;
+            border-radius: 50px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            display: flex;
+            gap: 16px;
+            z-index: 100;
+            align-items: center;
+        }
+
+        .tool-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #4b5563;
+            background: #f3f4f6;
+        }
+
+        .tool-btn:hover {
+            background: #e5e7eb;
+            transform: translateY(-2px);
+        }
+
+        .tool-btn.active {
+            background: #3b82f6;
+            color: white;
+        }
+
+        /* Calendar Styles */
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+            text-align: center;
+            font-size: 0.9em;
+        }
+        .calendar-day {
+            padding: 4px;
+            border-radius: 4px;
+        }
+        .calendar-day.today {
+            background-color: #3b82f6;
+            color: white;
+            font-weight: bold;
+        }
+
+        /* Draggable Images */
+        .draggable-image img {
+            max-width: 300px;
+            border-radius: 8px;
+            pointer-events: none; /* Allows dragging the container */
+        }
+        
+        /* Hide scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Drawing Canvas -->
+    <canvas id="canvas-layer"></canvas>
+
+    <!-- Toolbar -->
+    <div id="toolbar">
+        <button class="tool-btn active" id="pen-tool" title="ペン"><i class="fas fa-pen"></i></button>
+        <button class="tool-btn" id="eraser-tool" title="消しゴム"><i class="fas fa-eraser"></i></button>
+        
+        <!-- Eraser Size Selector (New) -->
+        <select id="eraser-size" class="h-10 pl-2 pr-8 rounded-full border border-gray-200 bg-gray-50 text-gray-600 focus:outline-none hidden">
+            <option value="10">小</option>
+            <option value="30" selected>中</option>
+            <option value="60">大</option>
+        </select>
+
+        <input type="color" id="color-picker" value="#000000" class="h-8 w-8 cursor-pointer rounded-full border-0 ml-2">
+        <div class="w-px h-6 bg-gray-300 mx-2"></div>
+        <button class="tool-btn" onclick="clearCanvas()" title="全消去"><i class="fas fa-trash-alt"></i></button>
+        <div class="w-px h-6 bg-gray-300 mx-2"></div>
+        <button class="tool-btn" onclick="createStickyNote()" title="メモ追加"><i class="fas fa-sticky-note"></i></button>
+    </div>
+
+    <!-- Widgets Container -->
+    <div id="widgets-container">
+
+        <!-- Date & Time Widget -->
+        <div class="widget" style="top: 20px; left: 20px; width: 250px;">
+            <div class="widget-header">
+                <span class="font-bold text-gray-700"><i class="far fa-clock mr-2"></i>日時</span>
+            </div>
+            <div class="widget-content text-center">
+                <div id="current-date" class="text-lg text-gray-600 font-bold mb-1"></div>
+                <div id="current-time" class="text-4xl text-gray-800 font-bold tracking-widest font-mono"></div>
+            </div>
+        </div>
+
+        <!-- Calendar Widget -->
+        <div class="widget" style="top: 20px; left: 290px; width: 280px;">
+            <div class="widget-header">
+                <span class="font-bold text-gray-700"><i class="far fa-calendar-alt mr-2"></i>カレンダー</span>
+            </div>
+            <div class="widget-content">
+                <div id="calendar-header" class="text-center font-bold mb-2 text-gray-700"></div>
+                <div class="calendar-grid mb-1 text-xs text-gray-500">
+                    <div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div>
+                </div>
+                <div id="calendar-body" class="calendar-grid"></div>
+            </div>
+        </div>
+
+        <!-- Schedule / Google Calendar Mock -->
+        <div class="widget" style="top: 200px; left: 20px; width: 300px;">
+            <div class="widget-header">
+                <span class="font-bold text-blue-600"><i class="fab fa-google mr-2"></i>今日の予定</span>
+                <a href="https://calendar.google.com" target="_blank" class="text-xs text-blue-500 hover:underline">カレンダーを開く</a>
+            </div>
+            <div class="widget-content">
+                <ul id="schedule-list" class="space-y-2 text-sm">
+                    <!-- Javascript will populate mock data -->
+                </ul>
+                <div class="mt-3 pt-2 border-t border-gray-200">
+                    <input type="text" id="new-event-input" placeholder="予定を追加..." class="w-full text-sm border rounded px-2 py-1 mb-1 focus:outline-none focus:border-blue-400">
+                    <div class="flex gap-2">
+                        <input type="time" id="new-event-time" class="text-sm border rounded px-2 py-1">
+                        <button onclick="addSchedule()" class="bg-blue-500 text-white px-3 py-1 rounded text-xs hover:bg-blue-600">追加</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Countdown Widget -->
+        <div class="widget" style="top: 20px; right: 20px; width: 280px; border-top: 4px solid #ef4444;">
+            <div class="widget-header">
+                <span class="font-bold text-red-600"><i class="fas fa-hourglass-half mr-2"></i>カウントダウン</span>
+            </div>
+            <div class="widget-content">
+                <div class="mb-2">
+                    <input type="text" id="cd-title" placeholder="イベント名 (例: 中間考査)" value="次のチャイム" class="w-full border-b border-gray-200 focus:outline-none text-sm mb-1">
+                    <input type="time" id="cd-target-time" class="w-full border rounded px-2 py-1 text-sm">
+                </div>
+                <div id="countdown-display" class="text-3xl font-bold text-center text-red-500 font-mono my-2">--:--:--</div>
+                <button onclick="startCountdown()" class="w-full bg-red-100 text-red-600 py-1 rounded hover:bg-red-200 text-sm">設定・更新</button>
+            </div>
+        </div>
+
+        <!-- ToDo Widget -->
+        <div class="widget" style="top: 450px; left: 20px; width: 250px; border-top: 4px solid #10b981;">
+            <div class="widget-header">
+                <span class="font-bold text-green-700"><i class="fas fa-check-square mr-2"></i>ToDo</span>
+            </div>
+            <div class="widget-content">
+                <div class="flex gap-1 mb-2">
+                    <input type="text" id="todo-input" placeholder="タスク..." class="w-full border rounded px-2 py-1 text-sm focus:outline-none focus:border-green-400">
+                    <button onclick="addTodo()" class="bg-green-500 text-white px-2 rounded hover:bg-green-600"><i class="fas fa-plus"></i></button>
+                </div>
+                <ul id="todo-list" class="space-y-1">
+                    <!-- ToDo items here -->
+                </ul>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Instructions Overlay (fades out) -->
+    <div id="instructions" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 transition-opacity duration-500">
+        <div class="bg-white p-8 rounded-xl max-w-lg shadow-2xl text-center">
+            <h2 class="text-2xl font-bold mb-4 text-gray-800">先生用デジタルホワイトボードへようこそ</h2>
+            <ul class="text-left space-y-3 mb-6 text-gray-600">
+                <li><i class="fas fa-arrows-alt text-blue-500 w-6"></i> ウィジェットの上部を掴んで自由に配置できます。</li>
+                <li><i class="fas fa-pen text-blue-500 w-6"></i> 背景のどこにでも手書きでメモができます。</li>
+                <li><i class="fas fa-sticky-note text-yellow-500 w-6"></i> ダブルクリックまたはツールバーから付箋を追加。</li>
+                <li><i class="fas fa-image text-green-500 w-6"></i> 画像ファイルを画面にドラッグ＆ドロップで貼り付け。</li>
+            </ul>
+            <button onclick="document.getElementById('instructions').style.opacity = '0'; setTimeout(()=>document.getElementById('instructions').remove(), 500);" class="bg-blue-600 text-white px-6 py-2 rounded-full hover:bg-blue-700 font-bold shadow-lg">
+                はじめる
+            </button>
+        </div>
+    </div>
+
+    <!-- Clear Confirmation Modal (New) -->
+    <div id="clear-confirm-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-white p-6 rounded-lg shadow-xl text-center max-w-sm mx-4">
+            <h3 class="text-lg font-bold text-gray-800 mb-2">確認</h3>
+            <p class="text-gray-600 mb-6">ホワイトボードの手書き内容をすべて消去しますか？</p>
+            <div class="flex justify-center gap-4">
+                <button onclick="performClear()" class="bg-red-500 text-white px-4 py-2 rounded hover:bg-red-600 font-bold">消去する</button>
+                <button onclick="closeClearModal()" class="bg-gray-300 text-gray-700 px-4 py-2 rounded hover:bg-gray-400">キャンセル</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+    /**
+     * Draggable Logic
+     */
+    let isDragging = false;
+    let currentDragItem = null;
+    let dragOffset = { x: 0, y: 0 };
+    let highestZ = 100;
+
+    // Initialize draggable items
+    function initDraggables() {
+        document.querySelectorAll('.widget').forEach(widget => {
+            const header = widget.querySelector('.widget-header');
+            if (header) {
+                header.addEventListener('mousedown', (e) => startDrag(e, widget));
+                header.addEventListener('touchstart', (e) => startDrag(e, widget), {passive: false});
+            } else {
+                // For images/notes without standard headers
+                widget.addEventListener('mousedown', (e) => {
+                    // Don't drag if clicking input or close btn
+                    if(e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'BUTTON' || e.target.closest('button')) return;
+                    startDrag(e, widget);
+                });
+            }
+        });
+    }
+
+    function startDrag(e, item) {
+        isDragging = true;
+        currentDragItem = item;
+        
+        // Bring to front
+        highestZ++;
+        item.style.zIndex = highestZ;
+
+        const clientX = e.clientX || e.touches[0].clientX;
+        const clientY = e.clientY || e.touches[0].clientY;
+
+        const rect = item.getBoundingClientRect();
+        dragOffset.x = clientX - rect.left;
+        dragOffset.y = clientY - rect.top;
+
+        e.preventDefault(); // Prevent text selection
+    }
+
+    function onMove(e) {
+        if (!isDragging || !currentDragItem) return;
+
+        const clientX = e.clientX || (e.touches ? e.touches[0].clientX : 0);
+        const clientY = e.clientY || (e.touches ? e.touches[0].clientY : 0);
+
+        let x = clientX - dragOffset.x;
+        let y = clientY - dragOffset.y;
+
+        // Boundary check (optional, but good for keeping items on screen)
+        // x = Math.max(0, Math.min(window.innerWidth - currentDragItem.offsetWidth, x));
+        // y = Math.max(0, Math.min(window.innerHeight - currentDragItem.offsetHeight, y));
+
+        currentDragItem.style.left = x + 'px';
+        currentDragItem.style.top = y + 'px';
+    }
+
+    function onEnd() {
+        isDragging = false;
+        currentDragItem = null;
+    }
+
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onEnd);
+    document.addEventListener('touchmove', onMove, {passive: false});
+    document.addEventListener('touchend', onEnd);
+
+    // Initial setup
+    initDraggables();
+
+    /**
+     * Canvas Drawing Logic
+     */
+    const canvas = document.getElementById('canvas-layer');
+    const ctx = canvas.getContext('2d');
+    let drawing = false;
+    let tool = 'pen'; // pen or eraser
+    
+    function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function getMousePos(e) {
+        return {
+            x: e.clientX || e.touches[0].clientX,
+            y: e.clientY || e.touches[0].clientY
+        };
+    }
+
+    // Toggle Tools
+    document.getElementById('pen-tool').addEventListener('click', function() {
+        tool = 'pen';
+        this.classList.add('active');
+        document.getElementById('eraser-tool').classList.remove('active');
+        document.getElementById('eraser-size').classList.add('hidden'); // Hide eraser size
+    });
+
+    document.getElementById('eraser-tool').addEventListener('click', function() {
+        tool = 'eraser';
+        this.classList.add('active');
+        document.getElementById('pen-tool').classList.remove('active');
+        document.getElementById('eraser-size').classList.remove('hidden'); // Show eraser size
+    });
+
+    // Drawing Events
+    canvas.addEventListener('mousedown', startDrawing);
+    canvas.addEventListener('touchstart', startDrawing, {passive: false});
+    document.addEventListener('mousemove', draw);
+    document.addEventListener('touchmove', draw, {passive: false});
+    document.addEventListener('mouseup', stopDrawing);
+    document.addEventListener('touchend', stopDrawing);
+
+    function startDrawing(e) {
+        // Only draw if clicking directly on canvas
+        if (e.target.id !== 'canvas-layer') return;
+        
+        drawing = true;
+        const pos = getMousePos(e);
+        ctx.beginPath();
+        ctx.moveTo(pos.x, pos.y);
+        e.preventDefault();
+    }
+
+    function draw(e) {
+        if (!drawing) return;
+        
+        const pos = getMousePos(e);
+        const color = document.getElementById('color-picker').value;
+        
+        ctx.lineCap = 'round';
+
+        if(tool === 'pen') {
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = color;
+            ctx.globalCompositeOperation = 'source-over';
+        } else {
+            // Eraser mode
+            const eraserSize = document.getElementById('eraser-size').value;
+            ctx.lineWidth = eraserSize;
+            ctx.globalCompositeOperation = 'destination-out'; // True transparency for eraser
+        }
+
+        ctx.lineTo(pos.x, pos.y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(pos.x, pos.y);
+        e.preventDefault();
+    }
+
+    function stopDrawing() {
+        drawing = false;
+        ctx.beginPath();
+        ctx.globalCompositeOperation = 'source-over';
+    }
+
+    // Updated Clear Canvas Logic
+    function clearCanvas() {
+        document.getElementById('clear-confirm-modal').classList.remove('hidden');
+    }
+
+    function closeClearModal() {
+        document.getElementById('clear-confirm-modal').classList.add('hidden');
+    }
+
+    function performClear() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        closeClearModal();
+    }
+
+    /**
+     * Date & Time
+     */
+    function updateDateTime() {
+        const now = new Date();
+        const days = ['日', '月', '火', '水', '木', '金', '土'];
+        
+        const dateStr = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 (${days[now.getDay()]})`;
+        const timeStr = now.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }); // Remove seconds for cleaner look
+
+        document.getElementById('current-date').textContent = dateStr;
+        document.getElementById('current-time').textContent = timeStr;
+    }
+    setInterval(updateDateTime, 1000);
+    updateDateTime();
+
+    /**
+     * Calendar
+     */
+    function generateCalendar() {
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = now.getMonth();
+        
+        const firstDay = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        
+        document.getElementById('calendar-header').textContent = `${year}年 ${month + 1}月`;
+        
+        const body = document.getElementById('calendar-body');
+        body.innerHTML = '';
+        
+        // Empty slots
+        for(let i=0; i<firstDay; i++) {
+            body.appendChild(document.createElement('div'));
+        }
+        
+        // Days
+        for(let i=1; i<=daysInMonth; i++) {
+            const dayDiv = document.createElement('div');
+            dayDiv.textContent = i;
+            dayDiv.className = 'calendar-day';
+            if(i === now.getDate()) dayDiv.classList.add('today');
+            body.appendChild(dayDiv);
+        }
+    }
+    generateCalendar();
+
+    /**
+     * Google Calendar Mock / Schedule
+     */
+    const scheduleData = [
+        // Initial data removed as requested
+    ];
+
+    function renderSchedule() {
+        const list = document.getElementById('schedule-list');
+        list.innerHTML = '';
+        
+        scheduleData.sort((a,b) => a.time.localeCompare(b.time));
+
+        scheduleData.forEach((item, index) => {
+            const li = document.createElement('li');
+            li.className = 'flex items-center justify-between p-2 bg-gray-50 rounded hover:bg-gray-100';
+            li.innerHTML = `
+                <div class="flex items-center gap-2">
+                    <span class="font-mono font-bold text-gray-500">${item.time}</span>
+                    <span>${item.title}</span>
+                </div>
+                <button onclick="deleteSchedule(${index})" class="text-gray-400 hover:text-red-500"><i class="fas fa-times"></i></button>
+            `;
+            list.appendChild(li);
+        });
+    }
+
+    function addSchedule() {
+        const title = document.getElementById('new-event-input').value;
+        const time = document.getElementById('new-event-time').value;
+        if(title && time) {
+            scheduleData.push({title, time});
+            document.getElementById('new-event-input').value = '';
+            renderSchedule();
+        }
+    }
+
+    function deleteSchedule(index) {
+        scheduleData.splice(index, 1);
+        renderSchedule();
+    }
+    renderSchedule();
+
+    /**
+     * ToDo List
+     */
+    function addTodo() {
+        const input = document.getElementById('todo-input');
+        const text = input.value;
+        if(!text) return;
+
+        const list = document.getElementById('todo-list');
+        const li = document.createElement('li');
+        li.className = 'flex items-center gap-2 text-sm p-1 hover:bg-gray-50 rounded';
+        li.innerHTML = `
+            <input type="checkbox" class="rounded text-green-500 focus:ring-green-500 cursor-pointer" onclick="this.parentElement.classList.toggle('line-through', this.checked); this.parentElement.classList.toggle('text-gray-400', this.checked)">
+            <span class="flex-1 break-all">${text}</span>
+            <button onclick="this.parentElement.remove()" class="text-gray-300 hover:text-red-500 px-1"><i class="fas fa-times"></i></button>
+        `;
+        list.appendChild(li);
+        input.value = '';
+    }
+    // Enter key support for ToDo
+    document.getElementById('todo-input').addEventListener('keypress', function(e) {
+        if(e.key === 'Enter') addTodo();
+    });
+
+    /**
+     * Countdown Timer
+     */
+    let countdownInterval;
+    
+    // Set default target time to next round hour or common break time
+    const now = new Date();
+    document.getElementById('cd-target-time').value = `${String(now.getHours()+1).padStart(2,'0')}:00`;
+
+    function startCountdown() {
+        clearInterval(countdownInterval);
+        
+        const targetTimeInput = document.getElementById('cd-target-time').value;
+        if(!targetTimeInput) return;
+
+        const [h, m] = targetTimeInput.split(':');
+        const target = new Date();
+        target.setHours(h, m, 0, 0);
+        
+        // If time passed, assume tomorrow? Or just show negative/zero. Let's assume today.
+        // If target < now, it means the time has passed.
+        
+        function tick() {
+            const current = new Date();
+            let diff = target - current;
+
+            if(diff < 0) {
+                // Time passed
+                document.getElementById('countdown-display').textContent = "00:00:00";
+                document.getElementById('countdown-display').classList.add('text-gray-400');
+                clearInterval(countdownInterval);
+                return;
+            }
+
+            document.getElementById('countdown-display').classList.remove('text-gray-400');
+            
+            const hours = Math.floor(diff / (1000 * 60 * 60));
+            const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+
+            document.getElementById('countdown-display').textContent = 
+                `${String(hours).padStart(2,'0')}:${String(minutes).padStart(2,'0')}:${String(seconds).padStart(2,'0')}`;
+        }
+
+        tick();
+        countdownInterval = setInterval(tick, 1000);
+    }
+    startCountdown();
+
+    /**
+     * Dynamic Sticky Notes
+     */
+    function createStickyNote(x = 100, y = 100, text = '') {
+        const id = 'note-' + Date.now();
+        const div = document.createElement('div');
+        div.className = 'widget sticky-note';
+        div.style.left = x + 'px';
+        div.style.top = y + 'px';
+        div.style.width = '200px';
+        
+        div.innerHTML = `
+            <div class="widget-header">
+                <span class="text-xs text-yellow-800 font-bold">メモ</span>
+                <button onclick="this.closest('.widget').remove()" class="text-yellow-800 hover:text-red-600"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="p-2">
+                <textarea class="w-full h-24 bg-transparent resize-none border-none focus:outline-none text-gray-800 font-handwriting" placeholder="メモを入力...">${text}</textarea>
+            </div>
+        `;
+        
+        document.getElementById('widgets-container').appendChild(div);
+        initDraggables();
+    }
+
+    // Double click on background to create note
+    document.addEventListener('dblclick', function(e) {
+        if(e.target.id === 'canvas-layer' || e.target.tagName === 'BODY') {
+            createStickyNote(e.clientX, e.clientY);
+        }
+    });
+
+    /**
+     * Image Drag & Drop
+     */
+    document.addEventListener('dragover', e => e.preventDefault());
+    document.addEventListener('drop', e => {
+        e.preventDefault();
+        
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+            const file = files[0];
+            if (file.type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    createImageWidget(event.target.result, e.clientX, e.clientY);
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+    });
+
+    function createImageWidget(src, x, y) {
+        const div = document.createElement('div');
+        div.className = 'widget draggable-image';
+        div.style.left = x + 'px';
+        div.style.top = y + 'px';
+        div.style.width = 'auto';
+        div.style.padding = '0';
+        div.style.border = 'none';
+        div.style.background = 'transparent';
+        div.style.boxShadow = 'none';
+
+        // Add a small delete button that appears on hover
+        div.innerHTML = `
+            <div class="relative group">
+                <button onclick="this.closest('.widget').remove()" class="absolute -top-3 -right-3 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center opacity-0 group-hover:opacity-100 transition shadow-md z-20"><i class="fas fa-times text-xs"></i></button>
+                <img src="${src}" class="block shadow-xl rounded border-4 border-white transform rotate-2">
+            </div>
+        `;
+
+        document.getElementById('widgets-container').appendChild(div);
+        initDraggables();
+    }
+
+</script>
+</body>
+</html>
